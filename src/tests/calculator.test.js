@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const { describe, it } = require('node:test');
 const { join } = require('node:path');
-const { calculate } = require('../calculator');
+const { calculate, modulo, power, squareRoot } = require('../calculator');
 
 const calculatorPath = join(__dirname, '..', 'calculator.js');
 
@@ -33,6 +33,31 @@ describe('calculate', () => {
     assert.equal(calculate(-9, '/', 3), -3);
   });
 
+  it('supports modulo, exponentiation, and square root', () => {
+    assert.equal(modulo(5, 2), 1);
+    assert.equal(power(2, 3), 8);
+    assert.equal(squareRoot(16), 4);
+    assert.equal(calculate(5, '%', 2), 1);
+    assert.equal(calculate(2, '^', 3), 8);
+  });
+
+  it('handles additional operation edge cases', () => {
+    assert.equal(modulo(-5, 2), -1);
+    assert.equal(power(2, -2), 0.25);
+    assert.equal(squareRoot(0), 0);
+  });
+
+  it('rejects modulo by zero and square roots of negative numbers', () => {
+    assert.throws(() => modulo(10, 0), {
+      name: 'RangeError',
+      message: 'Cannot modulo by zero.',
+    });
+    assert.throws(() => squareRoot(-1), {
+      name: 'RangeError',
+      message: 'Cannot calculate the square root of a negative number.',
+    });
+  });
+
   it('rejects division by zero, including negative zero', () => {
     assert.throws(() => calculate(20, '/', 0), {
       name: 'RangeError',
@@ -49,7 +74,7 @@ describe('calculate', () => {
   });
 
   it('rejects unsupported operators', () => {
-    assert.throws(() => calculate(1, '%', 2), /Unsupported operation/);
+    assert.throws(() => calculate(1, '?', 2), /Unsupported operation/);
   });
 });
 
@@ -60,6 +85,27 @@ describe('calculator CLI', () => {
     assert.equal(result.status, 0);
     assert.equal(result.stdout, '4\n');
     assert.equal(result.stderr, '');
+  });
+
+  it('supports square root and the new binary operations in the CLI', () => {
+    for (const [args, expected] of [
+      [['5', '%', '2'], '1\n'],
+      [['2', '^', '3'], '8\n'],
+      [['sqrt', '16'], '4\n'],
+    ]) {
+      const result = runCli(...args);
+      assert.equal(result.status, 0);
+      assert.equal(result.stdout, expected);
+      assert.equal(result.stderr, '');
+    }
+  });
+
+  it('reports a negative square root and exits unsuccessfully', () => {
+    const result = runCli('sqrt', '-1');
+
+    assert.equal(result.status, 1);
+    assert.equal(result.stderr, 'Cannot calculate the square root of a negative number.\n');
+    assert.equal(result.stdout, '');
   });
 
   it('reports division by zero and exits unsuccessfully', () => {
